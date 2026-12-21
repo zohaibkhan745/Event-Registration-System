@@ -8,8 +8,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Producer component in the Producer-Consumer registration pipeline.
- * Accepts incoming {@link RegistrationRequest} instances and places them onto the bounded
- * {@link BlockingQueue}, returning a {@link CompletableFuture} to the caller immediately.
+ * Accepts incoming registration and cancellation requests and places them onto the bounded
+ * {@link BlockingQueue}, returning a {@link CompletableFuture} immediately.
  */
 public class RegistrationProducer {
 
@@ -23,21 +23,28 @@ public class RegistrationProducer {
         this.acceptingRequests = Objects.requireNonNull(acceptingRequests, "acceptingRequests must not be null");
     }
 
-    /**
-     * Enqueues a registration request asynchronously.
-     *
-     * @param request registration request to enqueue
-     * @return future completed by a consumer worker once processed
-     */
     public CompletableFuture<RegistrationResult> produce(RegistrationRequest request) {
         Objects.requireNonNull(request, "request must not be null");
+        CompletableFuture<RegistrationResult> resultFuture = new CompletableFuture<>();
+        return enqueueTask(QueuedRegistrationTask.of(request, resultFuture), resultFuture);
+    }
+
+    public CompletableFuture<RegistrationResult> produceCancellation(String participantId, String sessionId) {
+        if (participantId == null || participantId.isBlank() || sessionId == null || sessionId.isBlank()) {
+            return CompletableFuture.failedFuture(
+                    new IllegalArgumentException("participantId and sessionId must not be null or blank"));
+        }
+        CompletableFuture<RegistrationResult> resultFuture = new CompletableFuture<>();
+        return enqueueTask(QueuedRegistrationTask.cancelOf(participantId, sessionId, resultFuture), resultFuture);
+    }
+
+    private CompletableFuture<RegistrationResult> enqueueTask(
+            QueuedRegistrationTask task,
+            CompletableFuture<RegistrationResult> resultFuture) {
         if (!acceptingRequests.get()) {
             return CompletableFuture.failedFuture(
                     new IllegalStateException("Registration service is shutting down and not accepting requests"));
         }
-
-        CompletableFuture<RegistrationResult> resultFuture = new CompletableFuture<>();
-        QueuedRegistrationTask task = QueuedRegistrationTask.of(request, resultFuture);
         try {
             boolean accepted = queue.offer(task, ENQUEUE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (!accepted) {

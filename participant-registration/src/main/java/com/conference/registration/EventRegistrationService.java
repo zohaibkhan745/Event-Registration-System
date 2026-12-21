@@ -106,7 +106,7 @@ public class EventRegistrationService implements AutoCloseable {
      * Cancels a participant's confirmed registration asynchronously and releases the session seat.
      */
     public CompletableFuture<RegistrationResult> cancelRegistrationAsync(String participantId, String sessionId) {
-        throw new UnsupportedOperationException("Cancellation feature pending TDD implementation");
+        return producer.produceCancellation(participantId, sessionId);
     }
 
     public SessionManager getSessionManager() {
