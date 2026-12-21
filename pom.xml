@@ -13,6 +13,7 @@
     <description>Modular, concurrent technical conference Event Registration System built with Maven, Java 17, ExecutorService, CompletableFuture, and Producer-Consumer architecture.</description>
 
     <modules>
+        <module>session-management</module>
     </modules>
 
     <properties>
