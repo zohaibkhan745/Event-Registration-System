@@ -37,16 +37,19 @@ jobs:
         run: java -jar participant-registration/target/event-registration-demo.jar
 
       - name: Run SonarQube / SonarCloud Analysis (when SONAR_TOKEN is configured)
-        if: ${{ env.SONAR_TOKEN != '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         run: |
-          if [ -n "$SONAR_HOST_URL" ]; then
-            mvn -B sonar:sonar -Dsonar.host.url="$SONAR_HOST_URL"
+          if [ -n "$SONAR_TOKEN" ]; then
+            if [ -n "$SONAR_HOST_URL" ]; then
+              mvn -B sonar:sonar -Dsonar.host.url="$SONAR_HOST_URL"
+            else
+              mvn -B sonar:sonar -Dsonar.host.url=https://sonarcloud.io
+            fi
           else
-            mvn -B sonar:sonar -Dsonar.host.url=https://sonarcloud.io
+            echo "SONAR_TOKEN secret not configured; skipping remote SonarQube upload (SpotBugs, PMD, and JaCoCo already verified)."
           fi
 
       - name: Upload Test, Coverage & Code Quality Reports
