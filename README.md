@@ -61,6 +61,11 @@ Asynchronous registration cancellation and seat capacity reclamation was develop
 - **JaCoCo** (`jacoco-maven-plugin`) generates XML & HTML code coverage reports under `target/site/jacoco/` for every module.
 - **SonarQube / SonarCloud** (`sonar-maven-plugin` + `sonar-project.properties`) is preconfigured for `mvn sonar:sonar`.
 
+#### Code Quality Issues Identified & Remediated
+| Tool | Rule / Bug Code | Location | Issue Identified | Resolution Applied |
+| :--- | :--- | :--- | :--- | :--- |
+| SpotBugs | `CT_CONSTRUCTOR_THROW` (Medium) | `EventRegistrationService` constructors | Non-final class throwing `IllegalArgumentException` in constructor leaves partially initialized instance vulnerable to finalizer attacks (SEI CERT `OBJ11-J`). | Marked `EventRegistrationService`, `RegistrationProducer`, `RegistrationProcessor`, and `RegistrationConsumer` as `final` classes so subclasses cannot attach finalizers. |
+
 ---
 
 ## 4. Build, Test & Run Commands
@@ -77,6 +82,27 @@ java -jar participant-registration/target/event-registration-demo.jar
 
 # 4. Run SonarQube analysis (with a local SonarQube server or SonarCloud token)
 mvn sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
+```
+
+### Sample Concurrent Registration Demo Output
+```text
+==================================================================
+   UNIVERSITY TECHNICAL CONFERENCE - CONCURRENT REGISTRATION DEMO 
+==================================================================
+
+--- Session Capacity Status After Concurrent Burst ---
+  SES-AI     | Generative AI Systems        | Reserved: 5/5 | Available: 0
+  SES-CLOUD  | Cloud-Native Microservices   | Reserved: 4/4 | Available: 0
+  SES-SEC    | Zero-Trust DevSecOps         | Reserved: 3/3 | Available: 0
+
+--- Registration Records Summary ---
+  Total Requests Processed : 39
+  CONFIRMED                : 12
+  REJECTED_SESSION_FULL    : 26
+  CANCELLED                : 0
+  REJECTED_INVALID_SESSION : 0
+  REJECTED_DUPLICATE       : 1
+==================================================================
 ```
 
 ---
