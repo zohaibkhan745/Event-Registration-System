@@ -1,0 +1,62 @@
+name: Java Maven CI & Code Quality Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - "feature/**"
+      - "ci/**"
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-test-quality:
+    name: Build, Test, Static Analysis & Package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: "maven"
+
+      - name: Compile, Run JUnit 5 Tests, JaCoCo Coverage, SpotBugs, PMD & Package
+        run: mvn -B clean verify
+
+      - name: Run Concurrent Registration Demo Smoke Verification
+        run: java -jar participant-registration/target/event-registration-demo.jar
+
+      - name: Run SonarQube / SonarCloud Analysis (when SONAR_TOKEN is configured)
+        if: ${{ env.SONAR_TOKEN != '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          if [ -n "$SONAR_HOST_URL" ]; then
+            mvn -B sonar:sonar -Dsonar.host.url="$SONAR_HOST_URL"
+          else
+            mvn -B sonar:sonar -Dsonar.host.url=https://sonarcloud.io
+          fi
+
+      - name: Upload Test, Coverage & Code Quality Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-coverage-and-quality-reports
+          path: |
+            **/target/surefire-reports/*.txt
+            **/target/surefire-reports/*.xml
+            **/target/site/jacoco/**
+            **/target/spotbugsXml.xml
+            **/target/pmd.xml

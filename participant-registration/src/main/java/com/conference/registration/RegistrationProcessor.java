@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * Core domain processor enforcing duplicate checks, session capacity limits,
  * cancellation seat reclamation, and registration record generation.
  */
-public class RegistrationProcessor {
+public final class RegistrationProcessor {
 
     private static final String LOCK_KEY_DELIMITER = "::";
 

@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * Producer-Consumer {@link BlockingQueue}, an {@link ExecutorService} worker thread pool,
  * and {@link CompletableFuture} pipelines.
  */
-public class EventRegistrationService implements AutoCloseable {
+public final class EventRegistrationService implements AutoCloseable {
 
     private static final int DEFAULT_WORKER_THREADS = 4;
     private static final int DEFAULT_QUEUE_CAPACITY = 1024;

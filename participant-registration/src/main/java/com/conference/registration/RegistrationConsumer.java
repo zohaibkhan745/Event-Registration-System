@@ -6,7 +6,7 @@ import java.util.concurrent.BlockingQueue;
 /**
  * Consumer worker in the Producer-Consumer pipeline.
  */
-public class RegistrationConsumer implements Runnable {
+public final class RegistrationConsumer implements Runnable {
 
     private final BlockingQueue<QueuedRegistrationTask> queue;
     private final RegistrationProcessor processor;

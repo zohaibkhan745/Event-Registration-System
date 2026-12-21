@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Accepts incoming registration and cancellation requests and places them onto the bounded
  * {@link BlockingQueue}, returning a {@link CompletableFuture} immediately.
  */
-public class RegistrationProducer {
+public final class RegistrationProducer {
 
     private static final long ENQUEUE_TIMEOUT_SECONDS = 5L;
 
