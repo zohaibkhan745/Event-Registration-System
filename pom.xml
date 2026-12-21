@@ -14,6 +14,7 @@
 
     <modules>
         <module>session-management</module>
+        <module>registration-records</module>
     </modules>
 
     <properties>
