@@ -10,12 +10,15 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 /**
  * Core domain processor enforcing duplicate checks, session capacity limits,
- * and registration record generation.
+ * cancellation seat reclamation, and registration record generation.
  */
 public class RegistrationProcessor {
+
+    private static final String LOCK_KEY_DELIMITER = "::";
 
     private final SessionManager sessionManager;
     private final RecordStore recordStore;
@@ -41,10 +44,7 @@ public class RegistrationProcessor {
                     "Session does not exist: " + sessionId);
         }
 
-        String lockKey = participant.getParticipantId() + "::" + sessionId;
-        ReentrantLock keyLock = participantSessionLocks.computeIfAbsent(lockKey, k -> new ReentrantLock());
-        keyLock.lock();
-        try {
+        return withParticipantSessionLock(participant.getParticipantId(), sessionId, () -> {
             if (recordStore.hasConfirmedRegistration(participant.getParticipantId(), sessionId)) {
                 return recordOutcome(
                         request,
@@ -59,40 +59,23 @@ public class RegistrationProcessor {
                         "Session capacity reached for session: " + sessionId);
             }
 
-            boolean recorded = false;
-            try {
-                RegistrationResult confirmed = recordOutcome(
-                        request,
-                        RegistrationStatus.CONFIRMED,
-                        "Registration confirmed for session: " + sessionId);
-                recorded = true;
-                return confirmed;
-            } finally {
-                if (!recorded) {
-                    sessionManager.releaseSeat(sessionId);
-                }
-            }
-        } finally {
-            keyLock.unlock();
-        }
+            return confirmSeatWithRollbackGuard(request, sessionId);
+        });
     }
 
     /**
      * Cancels an active confirmed registration and releases the reserved session seat.
      */
     public RegistrationResult cancel(String participantId, String sessionId) {
-        String lockKey = participantId + "::" + sessionId;
-        ReentrantLock keyLock = participantSessionLocks.computeIfAbsent(lockKey, k -> new ReentrantLock());
-        keyLock.lock();
-        try {
+        return withParticipantSessionLock(participantId, sessionId, () -> {
             RegistrationRecord existing = recordStore.findConfirmedRegistration(participantId, sessionId)
                     .orElseThrow(() -> new IllegalStateException(
                             "No active confirmed registration found for participant " + participantId
                                     + " in session " + sessionId));
 
             Instant now = Instant.now();
-            String msg = "Registration cancelled and seat released for session: " + sessionId;
-            RegistrationRecord updated = existing.withStatus(RegistrationStatus.CANCELLED, msg, now);
+            String message = "Registration cancelled and seat released for session: " + sessionId;
+            RegistrationRecord updated = existing.withStatus(RegistrationStatus.CANCELLED, message, now);
             recordStore.save(updated);
             sessionManager.releaseSeat(sessionId);
 
@@ -102,10 +85,35 @@ public class RegistrationProcessor {
                     participantId,
                     sessionId,
                     RegistrationStatus.CANCELLED,
-                    msg,
+                    message,
                     now);
+        });
+    }
+
+    private <T> T withParticipantSessionLock(String participantId, String sessionId, Supplier<T> action) {
+        String lockKey = participantId + LOCK_KEY_DELIMITER + sessionId;
+        ReentrantLock keyLock = participantSessionLocks.computeIfAbsent(lockKey, k -> new ReentrantLock());
+        keyLock.lock();
+        try {
+            return action.get();
         } finally {
             keyLock.unlock();
+        }
+    }
+
+    private RegistrationResult confirmSeatWithRollbackGuard(RegistrationRequest request, String sessionId) {
+        boolean recorded = false;
+        try {
+            RegistrationResult confirmed = recordOutcome(
+                    request,
+                    RegistrationStatus.CONFIRMED,
+                    "Registration confirmed for session: " + sessionId);
+            recorded = true;
+            return confirmed;
+        } finally {
+            if (!recorded) {
+                sessionManager.releaseSeat(sessionId);
+            }
         }
     }
 
