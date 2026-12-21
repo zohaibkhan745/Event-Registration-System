@@ -5,9 +5,6 @@ import java.util.concurrent.BlockingQueue;
 
 /**
  * Consumer worker in the Producer-Consumer pipeline.
- * Pulls {@link QueuedRegistrationTask} items from the shared {@link BlockingQueue},
- * delegates business execution to {@link RegistrationProcessor}, and completes each
- * request's {@link java.util.concurrent.CompletableFuture}.
  */
 public class RegistrationConsumer implements Runnable {
 
@@ -37,7 +34,12 @@ public class RegistrationConsumer implements Runnable {
 
     private void processTask(QueuedRegistrationTask task) {
         try {
-            RegistrationResult result = processor.process(task.getRequest());
+            RegistrationResult result;
+            if (task.getTaskType() == QueuedRegistrationTask.TaskType.CANCEL) {
+                result = processor.cancel(task.getParticipantId(), task.getSessionId());
+            } else {
+                result = processor.process(task.getRequest());
+            }
             task.getResultFuture().complete(result);
         } catch (RuntimeException ex) {
             task.getResultFuture().completeExceptionally(ex);

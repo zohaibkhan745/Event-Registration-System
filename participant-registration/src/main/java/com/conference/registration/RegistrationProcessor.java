@@ -77,6 +77,38 @@ public class RegistrationProcessor {
         }
     }
 
+    /**
+     * Cancels an active confirmed registration and releases the reserved session seat.
+     */
+    public RegistrationResult cancel(String participantId, String sessionId) {
+        String lockKey = participantId + "::" + sessionId;
+        ReentrantLock keyLock = participantSessionLocks.computeIfAbsent(lockKey, k -> new ReentrantLock());
+        keyLock.lock();
+        try {
+            RegistrationRecord existing = recordStore.findConfirmedRegistration(participantId, sessionId)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "No active confirmed registration found for participant " + participantId
+                                    + " in session " + sessionId));
+
+            Instant now = Instant.now();
+            String msg = "Registration cancelled and seat released for session: " + sessionId;
+            RegistrationRecord updated = existing.withStatus(RegistrationStatus.CANCELLED, msg, now);
+            recordStore.save(updated);
+            sessionManager.releaseSeat(sessionId);
+
+            return new RegistrationResult(
+                    "CANCEL-" + UUID.randomUUID(),
+                    updated.getRecordId(),
+                    participantId,
+                    sessionId,
+                    RegistrationStatus.CANCELLED,
+                    msg,
+                    now);
+        } finally {
+            keyLock.unlock();
+        }
+    }
+
     private RegistrationResult recordOutcome(
             RegistrationRequest request,
             RegistrationStatus status,
